@@ -7,7 +7,7 @@ import { forget, save, saved, TOPIC } from './topics'
 
 // The Socratic tutor: an open-ended session run by the socratic-tutor skill's method.
 // The conversation is saved in the browser, so it picks up where it left off.
-type Props = { onExit: () => void; onSettings: () => void }
+type Props = { onExit: () => void }
 type Turn = { role: 'user' | 'assistant'; content: string }
 
 const START = (topic: string) => `Tutor me on ${topic}.`
@@ -54,7 +54,7 @@ function Rich({ text }: { text: string }) {
   )
 }
 
-export function TutorScreen({ onExit, onSettings }: Props) {
+export function TutorScreen({ onExit }: Props) {
   const topic = TOPIC
   const [turns, setTurns] = useState<Turn[]>(() => saved(topic))
   const [reply, setReply] = useState('')
@@ -64,7 +64,7 @@ export function TutorScreen({ onExit, onSettings }: Props) {
   const abort = useRef<AbortController | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
-  const llm = settings.mode() === 'llm' && !!settings.key()
+  const llm = true
 
   const send = async (text: string, past: Turn[]) => {
     const next: Turn[] = [...past, { role: 'user', content: text }]
@@ -135,15 +135,7 @@ export function TutorScreen({ onExit, onSettings }: Props) {
       </header>
 
       <div className="mock-body">
-        {!llm ? (
-          <section className="eng-card mock-nokey">
-            <h3>Needs an API key</h3>
-            <p>The Socratic tutor is a live LLM: it reads your answers and decides what to ask next, so it can't run on a script. Add a key from any supported provider. It stays in your browser.</p>
-            <button className="btn-primary" onClick={onSettings}>
-              Add an API key
-            </button>
-          </section>
-        ) : (
+        {(
           <section className="mock-room">
             <div className="mock-chat">
               {turns
@@ -163,7 +155,6 @@ export function TutorScreen({ onExit, onSettings }: Props) {
                   <span>{error}</span>
                   <span className="err-actions">
                     <button onClick={retry}>Try again</button>
-                    <button onClick={onSettings}>Settings</button>
                   </span>
                 </div>
               )}

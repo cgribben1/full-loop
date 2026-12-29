@@ -8,7 +8,7 @@
 
 No model answers to memorise: you learn by doing.
 
-**[▶ Try it live](https://cgribben1.github.io/full-loop/)** · no install, no sign-up, and the first levels need no API key
+**[▶ Try it live](https://cgribben1.github.io/full-loop/)** · no install, no sign-up, no API key
 
 ![Building a knowledge assistant in Full Loop](docs/demo.gif)
 
@@ -27,7 +27,7 @@ Design a system part by part with a tutor asking the questions an interviewer wo
 ### The client case round
 Run a client engagement over a few weeks, the way case interviews for customer-facing AI roles test you. Meet the stakeholders, find the real problem behind the ask, win people over and choose what to build. A board decides at the end, and a debrief shows what you missed.
 
-- **Hartwell & Co:** a retailer that wants "AI in customer service". *Plays without an API key.*
+- **Hartwell & Co:** a retailer that wants "AI in customer service".
 - **Calder Precision:** a manufacturer that wants predictive maintenance on every machine.
 - **Ashgrove Therapeutics:** a pre-sales pitch against two competitors, where you can win with a promise you can't keep.
 
@@ -40,15 +40,11 @@ A tutor that teaches by asking, never by lecturing. It covers all of AI engineer
 - **A final assessment** once every subskill reaches the target level.
 - **Stuck?** Press *just tell me* for the answer to the current question. Sessions are saved in your browser.
 
-Based on the Socratic tutor skill. *Needs an API key.*
+Based on the Socratic tutor skill.
 
 ## The tutor
 
-Everything in the system design round works out of the box with a hand-written tutor. Add an API key to switch on the **LLM tutor**, which watches your canvas, reacts to what you actually built and asks follow-up questions. The LLM also brings the client case stakeholders to life and runs the Socratic tutor.
-
-Supported providers: **OpenAI, Anthropic, Google Gemini, OpenRouter and DeepSeek.** Pick one under *LLM settings*.
-
-> **Your key stays in your browser.** Full Loop has no server: the key is stored in your browser's local storage and sent only to the provider you chose.
+An LLM tutor watches your canvas, reacts to what you actually built and asks follow-up questions. The same LLM plays the client case stakeholders and runs the Socratic tutor. There's nothing to set up: the live site calls DeepSeek through a small proxy, so you never need your own key.
 
 ## Run it locally
 
@@ -61,6 +57,17 @@ npm run dev
 
 Then open http://localhost:5173. It needs Node 20 or later.
 
+The LLM features go through a tiny Cloudflare Worker in `worker/` that holds the DeepSeek key, checks where requests come from and rate-limits each visitor. To run your own:
+
+```bash
+cd worker
+npx wrangler login
+npx wrangler secret put DEEPSEEK_API_KEY
+npx wrangler deploy
+```
+
+Add your site to `ALLOWED_ORIGINS` in `worker/wrangler.toml`, then build the app with `VITE_LLM_PROXY` set to the Worker's URL (for example in `.env`).
+
 Built with React, TypeScript, Vite, React Flow, Motion and React Three Fiber.
 
 ## Contributing
@@ -68,7 +75,7 @@ Built with React, TypeScript, Vite, React Flow, Motion and React Three Fiber.
 New levels and engagements are the most useful contributions, and both are plain data:
 
 - **A system design level** lives in `src/levels/` (see `shortener.ts` and `rag.ts`): its stages, the parts on offer, the tutor's questions and how traffic is simulated. Register it in `src/levels/index.ts`.
-- **A client case** lives in `src/engage/scenario.ts`: the client, the people and what each one knows, the hidden facts, what you can build and what goes wrong. To make one playable without a key, add hand-written conversations in `src/engage/scripted.ts`.
+- **A client case** lives in `src/engage/scenario.ts`: the client, the people and what each one knows, the hidden facts, what you can build and what goes wrong.
 
 Keep clients fictional: no real company names.
 

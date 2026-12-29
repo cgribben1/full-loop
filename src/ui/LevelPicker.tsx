@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import type { Level } from '../levels/types'
 import type { Scenario } from '../engage/scenario'
 import { progressOf } from '../progress'
-import { hasScript } from '../engage/scripted'
 import { LevelArt } from './LevelArt'
 import { GlassLogo } from './GlassLogo'
 import { TOPIC, saved } from '../interview/topics'
@@ -112,7 +111,7 @@ export function LevelPicker({ levels, scenarios = [], onPick }: { levels: Level[
                     transition={{ delay: 0.06 * i }}
                   >
                     <LevelArt id={`eng:${s.id}`} />
-                    <div className="level-num">{`Case ${i + 1}`}{hasScript(s) ? <span className="level-badge is-ok">No key needed</span> : <span className="level-badge">Needs an API key</span>}</div>
+                    <div className="level-num">{`Case ${i + 1}`}</div>
                     <div className="level-title">{s.client}: {s.title}</div>
                     <div className="level-tag">{s.tagline}</div>
                     <div className="level-foot">
@@ -162,7 +161,7 @@ function TutorIntro({ onStart }: { onStart: () => void }) {
         <button className="btn-primary tutor-go" onClick={onStart}>
           {resume ? 'Resume session →' : 'Start session →'}
         </button>
-        <span className="tutor-note">Needs an API key · saved in this browser</span>
+        <span className="tutor-note">Progress is saved in this browser</span>
       </div>
     </motion.div>
   )

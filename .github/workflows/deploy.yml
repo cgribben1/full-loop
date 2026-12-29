@@ -1,5 +1,6 @@
 # Builds the site and publishes it to GitHub Pages on every push to main.
 # One-off setup: repo Settings -> Pages -> Source: "GitHub Actions".
+# LLM: add a repo variable LLM_PROXY with the Cloudflare Worker's URL (see worker/).
 # Optional visit counts: add a repo variable GOATCOUNTER with your GoatCounter code (Settings -> Secrets and variables -> Actions -> Variables).
 name: Deploy to GitHub Pages
 
@@ -32,6 +33,7 @@ jobs:
           BASE_PATH: /${{ github.event.repository.name }}/
           VITE_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
           VITE_GOATCOUNTER: ${{ vars.GOATCOUNTER }}
+          VITE_LLM_PROXY: ${{ vars.LLM_PROXY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

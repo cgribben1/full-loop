@@ -9,10 +9,10 @@ import { debriefPrompt, OPENING, parseRole, rolePrompt, splitOptions } from './p
 import { hasScript, scriptedTurn, scriptFor } from './scripted'
 import type { Person, Scenario } from './scenario'
 
-type Props = { scenario: Scenario; onExit: () => void; onSettings: () => void }
+type Props = { scenario: Scenario; onExit: () => void }
 type Line = { from: 'you' | 'them'; text: string }
 
-export function EngagementScreen({ scenario: sc, onExit, onSettings }: Props) {
+export function EngagementScreen({ scenario: sc, onExit }: Props) {
   const [st, setSt] = useState(() => E.initState(sc))
   const [meeting, setMeeting] = useState<Person | null>(null)
   const [notes, setNotes] = useState<Record<string, string[]>>({}) // per person: what was discussed before
@@ -94,14 +94,12 @@ export function EngagementScreen({ scenario: sc, onExit, onSettings }: Props) {
         <main className="eng-main">
           {!playable ? (
             <div className="eng-card eng-nokey">
-              <h3>This scenario needs an API key</h3>
-              <p>The stakeholders here are played by an LLM, so they respond to whatever you say. Add a key from OpenAI, Anthropic, Google, OpenRouter or DeepSeek to play. Hartwell & Co works without one.</p>
-              <button className="btn-primary" onClick={onSettings}>Add a key</button>
+              <h3>This scenario isn't available right now</h3>
             </div>
           ) : st.over && sc.pitch && !st.proposal ? (
             <Proposal sc={sc} st={st} onSubmit={(proposal) => setSt((s) => ({ ...s, proposal }))} />
           ) : st.over ? (
-            <Board sc={sc} st={st} offline={offline} onRestart={restart} onExit={onExit} onSettings={onSettings} />
+            <Board sc={sc} st={st} offline={offline} onRestart={restart} onExit={onExit} />
           ) : meeting ? (
             <Meeting
               key={meeting.id + st.week}
@@ -110,7 +108,6 @@ export function EngagementScreen({ scenario: sc, onExit, onSettings }: Props) {
               person={meeting}
               offline={offline}
               past={notes[meeting.id] ?? []}
-              onSettings={onSettings}
               onLeave={(r) => {
                 setMeeting(null)
                 if (!r) return
@@ -271,7 +268,7 @@ function Choices({ options, busy, onPick }: { options: string[]; busy: boolean; 
 const MAX_TURNS = 4
 type MeetResult = { revealed: string[]; trust: number; promises: string[]; asked: string[] }
 
-function Meeting({ sc, st, person: p, past, offline, onLeave, onSettings }: { sc: Scenario; st: E.State; person: Person; past: string[]; offline: boolean; onLeave: (r: MeetResult | null) => void; onSettings: () => void }) {
+function Meeting({ sc, st, person: p, past, offline, onLeave }: { sc: Scenario; st: E.State; person: Person; past: string[]; offline: boolean; onLeave: (r: MeetResult | null) => void }) {
   const [lines, setLines] = useState<Line[]>([])
   const [history, setHistory] = useState<ChatMsg[]>([])
   const [live, setLive] = useState('')
@@ -375,7 +372,6 @@ function Meeting({ sc, st, person: p, past, offline, onLeave, onSettings }: { sc
             <span>{error}</span>
             <span className="err-actions">
               <button onClick={() => send(...lastSend.current)}>Try again</button>
-              <button onClick={onSettings}>Settings</button>
             </span>
           </div>
         )}
@@ -415,7 +411,7 @@ function Meeting({ sc, st, person: p, past, offline, onLeave, onSettings }: { sc
 }
 
 // ── the board meeting and the debrief
-function Board({ sc, st, offline, onRestart, onExit, onSettings }: { sc: Scenario; st: E.State; offline: boolean; onRestart: () => void; onExit: () => void; onSettings: () => void }) {
+function Board({ sc, st, offline, onRestart, onExit }: { sc: Scenario; st: E.State; offline: boolean; onRestart: () => void; onExit: () => void }) {
   const out = useMemo(() => E.score(st, sc), [st, sc])
   const [lines, setLines] = useState<Line[]>([])
   const [history, setHistory] = useState<ChatMsg[]>([])
@@ -485,7 +481,7 @@ function Board({ sc, st, offline, onRestart, onExit, onSettings }: { sc: Scenari
         </div>
       </motion.div>
 
-      {offline ? <OfflineDebrief sc={sc} st={st} onSettings={onSettings} /> : (
+      {offline ? <OfflineDebrief sc={sc} st={st} /> : (
       <div className="eng-meeting is-debrief">
         <div className="eng-meet-head">
           <span className="spark">✦</span>
@@ -501,7 +497,6 @@ function Board({ sc, st, offline, onRestart, onExit, onSettings }: { sc: Scenari
           {error && (
             <div className="assist-err">
               <span>{error}</span>
-              <span className="err-actions"><button onClick={onSettings}>Settings</button></span>
             </div>
           )}
         </div>
@@ -530,7 +525,7 @@ function Board({ sc, st, offline, onRestart, onExit, onSettings }: { sc: Scenari
 }
 
 // Without a key there's no coach to talk to: show what was really going on, and what you found and missed.
-function OfflineDebrief({ sc, st, onSettings }: { sc: Scenario; st: E.State; onSettings: () => void }) {
+function OfflineDebrief({ sc, st }: { sc: Scenario; st: E.State }) {
   const found = sc.facts.filter((f) => st.facts.includes(f.id))
   const missed = sc.facts.filter((f) => !st.facts.includes(f.id))
   return (
@@ -553,9 +548,6 @@ function OfflineDebrief({ sc, st, onSettings }: { sc: Scenario; st: E.State; onS
               <ul className="eng-facts">{missed.map((f) => <li key={f.id} className="is-missed">{f.text}</li>)}</ul>
             </>
           )}
-        </div>
-        <div className="eng-debrief-block muted small">
-          With an API key, a coach talks this through with you, and the stakeholders respond to whatever you say. <button className="link-btn" onClick={onSettings}>Add a key</button>
         </div>
       </div>
     </div>

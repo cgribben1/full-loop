@@ -1,37 +1,16 @@
-// A small client for the LLM providers the tutor and engagements can use. The player brings their own key;
-// calls go straight from the browser to the provider (all of these allow it), so a static host works.
+// The LLM client. Every call goes to Full Loop's own proxy (a Cloudflare Worker, see worker/), which holds the
+// DeepSeek key and picks the model, so players never need a key of their own.
 
 export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string }
 
-export type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'openrouter' | 'deepseek'
-type Provider = { id: ProviderId; name: string; base: string; style: 'openai' | 'anthropic'; keyHint: string; keyUrl: string; prefer: RegExp; filter?: RegExp }
-export const PROVIDERS: Provider[] = [
-  { id: 'openai', name: 'OpenAI', base: 'https://api.openai.com/v1', style: 'openai', keyHint: 'sk-…', keyUrl: 'platform.openai.com/api-keys', prefer: /^gpt-[\d.]+-mini$/, filter: /^(gpt|o\d)/ },
-  { id: 'anthropic', name: 'Anthropic', base: 'https://api.anthropic.com/v1', style: 'anthropic', keyHint: 'sk-ant-…', keyUrl: 'console.anthropic.com', prefer: /sonnet/ },
-  { id: 'gemini', name: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', style: 'openai', keyHint: 'AIza…', keyUrl: 'aistudio.google.com/apikey', prefer: /flash(?!.*(lite|image|tts|live))/, filter: /gemini/ },
-  { id: 'openrouter', name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', style: 'openai', keyHint: 'sk-or-…', keyUrl: 'openrouter.ai/keys', prefer: /^deepseek\/deepseek-chat|gemini-.*flash/ },
-  { id: 'deepseek', name: 'DeepSeek', base: 'https://api.deepseek.com', style: 'openai', keyHint: 'sk-…', keyUrl: 'platform.deepseek.com', prefer: /flash|chat/, filter: /deepseek/ },
-]
-export const providerOf = (id: string) => PROVIDERS.find((p) => p.id === id) ?? PROVIDERS[0]
-
-const KEY = 'sdg.llm.key'
-const MODEL = 'sdg.llm.model'
-const MODE = 'sdg.tutor.mode'
-const PROVIDER = 'sdg.llm.provider'
+const PROXY = ((import.meta.env.VITE_LLM_PROXY as string | undefined) ?? '').replace(/\/$/, '')
 
 export type TutorMode = 'scripted' | 'llm'
+// the LLM is always on; in development, the key "mock" (set in localStorage) swaps in the canned replies below
 export const settings = {
-  key: () => localStorage.getItem(KEY) ?? '',
-  model: () => localStorage.getItem(MODEL) ?? '',
-  // keys saved before there was a choice of provider were DeepSeek keys
-  provider: (): ProviderId => (localStorage.getItem(PROVIDER) as ProviderId) || 'deepseek',
-  mode: (): TutorMode => (localStorage.getItem(MODE) === 'llm' && localStorage.getItem(KEY) ? 'llm' : 'scripted'),
-  save: (s: { key?: string; model?: string; mode?: TutorMode; provider?: ProviderId }) => {
-    if (s.key !== undefined) (s.key ? localStorage.setItem(KEY, s.key) : localStorage.removeItem(KEY))
-    if (s.model !== undefined) localStorage.setItem(MODEL, s.model)
-    if (s.mode !== undefined) localStorage.setItem(MODE, s.mode)
-    if (s.provider !== undefined) localStorage.setItem(PROVIDER, s.provider)
-  },
+  key: () => (import.meta.env.DEV && localStorage.getItem('sdg.llm.key') === 'mock' ? 'mock' : 'hosted'),
+  model: () => '',
+  mode: (): TutorMode => 'llm',
 }
 
 export class LlmError extends Error {
@@ -43,68 +22,44 @@ export class LlmError extends Error {
 }
 
 // plain-English errors for the things that actually go wrong
-async function fail(p: Provider, res: Response): Promise<never> {
+async function fail(res: Response): Promise<never> {
   let detail = ''
   try {
     const j = await res.json()
-    detail = j?.error?.message ?? j?.[0]?.error?.message ?? ''
+    detail = j?.error?.message ?? ''
   } catch {
     /* not JSON */
   }
   const msg =
-    res.status === 401 || res.status === 403
-      ? `${p.name} rejected the API key. Check it in LLM settings.`
-      : res.status === 402
-        ? `Your ${p.name} account is out of credit.`
-        : res.status === 429
-          ? `${p.name} is rate-limiting this key, or it's out of credit. Wait a moment and try again.`
-          : res.status === 404
-            ? `${p.name} doesn't recognise that model. Pick another in LLM settings.`
-            : res.status >= 500
-              ? `${p.name} is having problems right now (${res.status}). Try again shortly.`
-              : detail || `${p.name} returned an error (${res.status}).`
+    res.status === 402
+      ? "The tutor is out of credit for now. It'll be topped up soon: try again later."
+      : res.status === 429
+        ? 'Lots of requests right now. Wait a minute and try again.'
+        : res.status === 413
+          ? detail || 'This conversation is too long. Start over to continue.'
+          : res.status >= 500
+            ? `The tutor is having problems right now (${res.status}). Try again shortly.`
+            : detail || `The tutor returned an error (${res.status}).`
   throw new LlmError(res.status, msg)
 }
 
-async function call(p: Provider, url: string, init: RequestInit): Promise<Response> {
+async function call(url: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(url, init)
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e
-    throw new LlmError(0, `Couldn't reach ${p.name}. Check your internet connection.`)
+    throw new LlmError(0, "Couldn't reach the tutor. Check your internet connection and try again.")
   }
-}
-
-const headers = (p: Provider, key: string): Record<string, string> =>
-  p.style === 'anthropic'
-    ? { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'Content-Type': 'application/json' }
-    : { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
-
-// Chat models on the account, best default first.
-export async function listModels(provider: ProviderId, key: string): Promise<string[]> {
-  if (import.meta.env.DEV && key === 'mock') return ['mock-model']
-  const p = providerOf(provider)
-  const res = await call(p, `${p.base}/models${p.style === 'anthropic' ? '?limit=100' : ''}`, { headers: headers(p, key) })
-  if (!res.ok) await fail(p, res)
-  const j = await res.json()
-  let ids: string[] = (j?.data ?? []).map((m: { id: string }) => m.id.replace(/^models\//, ''))
-  if (p.filter) ids = ids.filter((id) => p.filter!.test(id))
-  ids = ids.filter((id) => !/embed|whisper|tts|dall-e|image|audio|realtime|moderation|transcribe|search/i.test(id))
-  const rank = (id: string) => (p.prefer.test(id) ? 0 : 1)
-  return ids.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
 }
 
 // Streams the reply; onText gets the full text so far. Resolves with the final text.
 // json: ask for a JSON object back where the provider supports it (the prompt always describes the shape too).
 export async function chat(key: string, model: string, messages: ChatMsg[], onText: (t: string) => void, signal?: AbortSignal, json = false, maxTokens = 2000): Promise<string> {
   if (import.meta.env.DEV && key === 'mock') return mockChat(messages, onText, signal)
-  const p = providerOf(settings.provider())
-  const anthropic = p.style === 'anthropic'
-  const body = anthropic
-    ? { model, max_tokens: maxTokens, stream: true, system: messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n'), messages: messages.filter((m) => m.role !== 'system') }
-    : { model, messages, stream: true, max_tokens: maxTokens, ...(json ? { response_format: { type: 'json_object' } } : {}) }
-  const res = await call(p, `${p.base}/${anthropic ? 'messages' : 'chat/completions'}`, { method: 'POST', headers: headers(p, key), body: JSON.stringify(body), signal })
-  if (!res.ok || !res.body) await fail(p, res)
+  void model // the proxy picks the model
+  const body = { messages, stream: true, max_tokens: maxTokens, ...(json ? { response_format: { type: 'json_object' } } : {}) }
+  const res = await call(`${PROXY}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal })
+  if (!res.ok || !res.body) await fail(res)
   const reader = res.body!.getReader()
   const dec = new TextDecoder()
   let buf = ''
@@ -122,7 +77,7 @@ export async function chat(key: string, model: string, messages: ChatMsg[], onTe
       if (data === '[DONE]') return text
       try {
         const j = JSON.parse(data)
-        const delta = anthropic ? (j?.type === 'content_block_delta' ? j.delta?.text : undefined) : j?.choices?.[0]?.delta?.content
+        const delta = j?.choices?.[0]?.delta?.content
         if (delta) {
           text += delta
           onText(text)

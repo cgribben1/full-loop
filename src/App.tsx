@@ -30,7 +30,6 @@ import { QuizPanel } from './ui/QuizPanel'
 import { EngagementScreen } from './engage/EngagementScreen'
 import { TutorScreen } from './interview/TutorScreen'
 import { SCENARIOS } from './engage/scenario'
-import { TutorSettings } from './ui/TutorSettings'
 import type { Level } from './levels/types'
 import type { PartNode, PartNodeData, SimResult } from './sim'
 import { markDone, markReached, markSeen, seen } from './progress'
@@ -62,7 +61,7 @@ function fitOpts() {
 }
 const CANVAS_PAUSE_MS = 1500 // wait for the player to stop building before telling the LLM tutor
 
-function Game({ level, mode, onExit, onNext, nextTitle, onSettings }: { level: Level; mode: TutorMode; onExit: () => void; onNext?: () => void; nextTitle?: string; onSettings: () => void }) {
+function Game({ level, mode, onExit, onNext, nextTitle }: { level: Level; mode: TutorMode; onExit: () => void; onNext?: () => void; nextTitle?: string }) {
   const [finished, setFinished] = useState<SimResult | null>(null)
   const [hint, setHint] = useState(() => !seen('howto'))
   const llmOn = mode === 'llm' // the LLM tutor leads instead of the script
@@ -459,7 +458,6 @@ function Game({ level, mode, onExit, onNext, nextTitle, onSettings }: { level: L
             />
           ) : llmOn ? (
             <LessonPanel
-              onSettings={onSettings}
               stageNo={stageIdx + 1}
               stageTitle={stage.title}
               beatsTotal={(level.beats[stage.id] ?? []).length}
@@ -604,71 +602,17 @@ function ZoomBar() {
 
 export default function App() {
   const [levelId, setLevelId] = useState<string | null>(() => new URLSearchParams(location.search).get('level'))
-  const [mode, setMode] = useState<TutorMode>(settings.mode)
-  const [run, setRun] = useState(0) // bumps to restart the level when the tutor changes
-  const [showSettings, setShowSettings] = useState(false)
-  const [pending, setPending] = useState<string | null>(null) // level picked, waiting for the tutor choice
+  const mode: TutorMode = settings.mode()
   const level = LEVELS.find((l) => l.id === levelId)
   const nextLevel = level ? LEVELS[LEVELS.indexOf(level) + 1] : undefined
-  const modal = showSettings && (
-    <TutorSettings
-      onClose={() => setShowSettings(false)}
-      onSaved={(m) => {
-        setShowSettings(false)
-        setMode(m)
-        setRun((r) => r + 1)
-      }}
-    />
-  )
-  // engagements only need the tutor choice when there's no key yet
-  // the Socratic tutor always needs the LLM, so it explains that itself instead of offering the scripted tutor
-  const pick = (id: string) => (id === 'tutor' || (id.startsWith('eng:') && settings.mode() === 'llm') ? setLevelId(id) : setPending(id))
-  if (levelId === 'tutor')
-    return (
-      <>
-        <TutorScreen key={`${mode}-${run}`} onExit={() => setLevelId(null)} onSettings={() => setShowSettings(true)} />
-        {modal}
-      </>
-    )
+  const exit = () => setLevelId(null)
+  if (levelId === 'tutor') return <TutorScreen onExit={exit} />
   const scenario = SCENARIOS.find((s) => `eng:${s.id}` === levelId)
-  if (scenario)
-    return (
-      <>
-        <EngagementScreen key={`${mode}-${run}`} scenario={scenario} onExit={() => setLevelId(null)} onSettings={() => setShowSettings(true)} />
-        {modal}
-      </>
-    )
-  if (!level)
-    return (
-      <>
-        <LevelPicker levels={LEVELS} scenarios={SCENARIOS} onPick={pick} />
-        {pending && (
-          <TutorSettings
-            title="Choose your tutor"
-            action="Start"
-            onClose={() => setPending(null)}
-            onSaved={(m) => {
-              setMode(m)
-              setLevelId(pending)
-              setPending(null)
-            }}
-          />
-        )}
-      </>
-    )
+  if (scenario) return <EngagementScreen key={scenario.id} scenario={scenario} onExit={exit} />
+  if (!level) return <LevelPicker levels={LEVELS} scenarios={SCENARIOS} onPick={setLevelId} />
   return (
-    <>
-      <ReactFlowProvider key={`${level.id}-${mode}-${run}`}>
-        <Game
-          level={level}
-          mode={mode}
-          onExit={() => setLevelId(null)}
-          nextTitle={nextLevel?.title}
-          onNext={nextLevel ? () => setLevelId(nextLevel.id) : undefined}
-          onSettings={() => setShowSettings(true)}
-        />
-      </ReactFlowProvider>
-      {modal}
-    </>
+    <ReactFlowProvider key={level.id}>
+      <Game level={level} mode={mode} onExit={exit} nextTitle={nextLevel?.title} onNext={nextLevel ? () => setLevelId(nextLevel.id) : undefined} />
+    </ReactFlowProvider>
   )
 }

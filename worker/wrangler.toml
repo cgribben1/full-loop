@@ -1,0 +1,18 @@
+# Cloudflare Worker that proxies Full Loop's LLM calls to DeepSeek.
+# Deploy: npx wrangler deploy   ·   Key: npx wrangler secret put DEEPSEEK_API_KEY (paste it when asked)
+name = "full-loop-llm"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://cgribben1.github.io,http://localhost:5179"
+MODEL = "deepseek-chat"
+
+# each visitor (by IP): at most 20 requests a minute
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 20
+  period = 60

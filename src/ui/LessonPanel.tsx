@@ -23,7 +23,6 @@ type Props = {
   onHint: () => void
   onRetry: () => void
   onNudge: () => void
-  onSettings: () => void
   onNext: () => void
   onTrace: () => void
   onTest: () => void
@@ -88,7 +87,6 @@ export function LessonPanel(p: Props) {
             <span>{p.error}</span>
             <span className="err-actions">
               <button onClick={p.onRetry}>Try again</button>
-              <button onClick={p.onSettings}>Settings</button>
             </span>
           </div>
         )}
