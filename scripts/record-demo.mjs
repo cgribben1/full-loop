@@ -127,9 +127,12 @@ const gotIt = page.locator('.first-hint .btn-primary')
 if (await gotIt.count()) await click(gotIt, 600)
 await wait(3000) // the LLM tutor's opening question streams in
 
-// ── the build happens off camera; the GIF picks up with one link left to draw
+// ── place the first two parts on camera, build the rest off camera, then draw the last link
+await addPart('Clients', 'Chat app')
+await addPart('API servers', 'API server')
+await wait(600)
 pause()
-for (const [g, n] of [['Clients', 'Chat app'], ['API servers', 'API server'], ['AI models', 'Large LLM'], ['AI models', 'Embedding model'],
+for (const [g, n] of [['AI models', 'Large LLM'], ['AI models', 'Embedding model'],
   ['Vector databases', 'Vector database'], ['Object storage', 'Document store'], ['Workers', 'Indexing worker']]) {
   const head = page.locator('.pgroup-head', { hasText: g }).first()
   if (!(await head.locator('.chev.is-open').count())) await head.click()
