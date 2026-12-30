@@ -82,8 +82,8 @@ async function click(loc, after = 900) {
 const button = (text) => page.locator('button', { hasText: text }).first()
 async function addPart(group, name) {
   const head = page.locator('.pgroup-head', { hasText: group }).first()
-  if (!(await head.locator('.chev.is-open').count())) await click(head, 400)
-  await click(page.locator('.pitem-name', { hasText: new RegExp(`^${name}$`) }).first(), 1100)
+  if (!(await head.locator('.chev.is-open').count())) await head.click()
+  await click(page.locator('.pitem-name', { hasText: new RegExp(`^${name}$`) }).first(), 500)
 }
 
 // drag a connection from one part's output dot onto another part, with the demo cursor following
@@ -122,18 +122,28 @@ await frame('home')
 await wait(1200)
 await click(page.locator('.menu-row.is-home', { hasText: 'System design' }), 1200)
 await frame('build')
-await click(page.locator('.menu-row', { hasText: 'Knowledge assistant' }), 1000)
+await click(page.locator('.menu-row', { hasText: 'Knowledge assistant' }), 300)
+// cut the first-run pop-up and the tutor's opening
+pause()
 const gotIt = page.locator('.first-hint .btn-primary')
-if (await gotIt.count()) await click(gotIt, 600)
-await wait(3000) // the LLM tutor's opening question streams in
+await wait(800)
+if (await gotIt.count()) await gotIt.click()
+await page.locator('.pgroup-head', { hasText: 'Clients' }).first().scrollIntoViewIfNeeded()
+await wait(3500)
+resume()
 
-// ── place the first two parts on camera, build the rest off camera, then draw the last link
+// ── place and wire the first parts on camera
 await addPart('Clients', 'Chat app')
 await addPart('API servers', 'API server')
-await wait(600)
+await connect('Chat app', 'API server')
+await addPart('AI models', 'Large LLM')
+await connect('API server', 'Large LLM')
+await wait(500)
+await frame('placed')
+
+// ── the rest is built off camera
 pause()
-for (const [g, n] of [['AI models', 'Large LLM'], ['AI models', 'Embedding model'],
-  ['Vector databases', 'Vector database'], ['Object storage', 'Document store'], ['Workers', 'Indexing worker']]) {
+for (const [g, n] of [['AI models', 'Embedding model'], ['Vector databases', 'Vector database'], ['Object storage', 'Document store'], ['Workers', 'Indexing worker']]) {
   const head = page.locator('.pgroup-head', { hasText: g }).first()
   if (!(await head.locator('.chev.is-open').count())) await head.click()
   await page.locator('.pitem-name', { hasText: new RegExp(`^${n}$`) }).first().click()
@@ -141,14 +151,11 @@ for (const [g, n] of [['AI models', 'Large LLM'], ['AI models', 'Embedding model
 }
 await wait(1200)
 for (const [a, b] of [
-  ['API server', 'Large LLM'], ['API server', 'Embedding model'], ['API server', 'Vector database'],
+  ['API server', 'Embedding model'], ['API server', 'Vector database'],
   ['Document store', 'Indexing worker'], ['Indexing worker', 'Embedding model'], ['Indexing worker', 'Vector database'],
 ]) await connect(a, b)
 await wait(4000) // let the tutor settle before the cut
 resume()
-await frame('placed')
-await connect('Chat app', 'API server')
-await wait(1500)
 await frame('wired')
 
 // ── traffic, then one question step by step
