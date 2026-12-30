@@ -45,6 +45,20 @@ const LEVEL_RULES: Record<string, Rules> = {
 
 const catOf = (partId?: string) => PART_BY_ID[partId ?? '']?.category
 
+/** Requests flow one way, but a connection can be drawn either way: true when from → to runs against the flow and should be flipped. */
+export function runsBackwards(levelId: string, fromPart: string, toPart: string): boolean {
+  const is = (role: Role, key: string, pid: string) => {
+    const r = role === 'self' ? key : role
+    return r === pid || r === `p:${pid}` || r === catOf(pid)
+  }
+  const any = (end: End, key: string, pid: string) => (Array.isArray(end) ? end : [end]).some((r) => is(r, key, pid))
+  const rules = [...Object.entries(LEVEL_RULES[levelId] ?? {}), ...Object.entries(BASE)]
+  const has = (s: string, t: string) => rules.some(([key, rule]) => rule.link.some(([a, b]) => any(a, key, s) && any(b, key, t)))
+  if (has(fromPart, toPart)) return false
+  if (has(toPart, fromPart)) return true
+  return catOf(toPart) === 'client' // users only ever send
+}
+
 /** The edges to add and remove when `node` joins the canvas. */
 export function autoWire(levelId: string, node: PartNode, nodes: PartNode[], edges: Edge[]): Edge[] {
   const pid = node.data.partId

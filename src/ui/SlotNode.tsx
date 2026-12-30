@@ -21,6 +21,7 @@ const shuffle = <T,>(xs: T[], seed: string) => {
 export function SlotNode({ data }: NodeProps<SlotNodeT>) {
   const { parts, pickSlot } = useGame()
   const [open, setOpen] = useState(false)
+  const [wrong, setWrong] = useState<string[]>([]) // options already tried and refused
   const options = useMemo(() => shuffle(data.slot.options, data.slot.id), [data.slot])
   return (
     <div className={`slot ${open ? 'is-open' : ''}`}>
@@ -28,7 +29,7 @@ export function SlotNode({ data }: NodeProps<SlotNodeT>) {
       <button className="slot-box nodrag" onClick={() => setOpen((o) => !o)} title="Choose a part for this spot">
         <span className="slot-q">?</span>
       </button>
-      <div className="slot-label">{open ? 'Pick a part' : 'What goes here?'}</div>
+      <div className="slot-label">{open ? (wrong.length ? 'Not that one. Try again' : 'Pick a part') : 'What goes here?'}</div>
       <Handle type="source" position={Position.Right} className="slot-h" isConnectable={false} />
       {open && (
         <div className="slot-menu nodrag nowheel">
@@ -36,7 +37,16 @@ export function SlotNode({ data }: NodeProps<SlotNodeT>) {
             const p = parts[o.partId]
             if (!p) return null
             return (
-              <button key={o.partId} className="slot-opt" onClick={() => pickSlot?.(data.slot.id, o.partId)}>
+              <button
+                key={o.partId}
+                className={`slot-opt ${wrong.includes(o.partId) ? 'is-wrong' : ''}`}
+                disabled={wrong.includes(o.partId)}
+                onClick={() => {
+                  // a wrong part is never placed: mark it and leave the spot open
+                  if (!data.slot.accept.includes(o.partId)) return setWrong((w) => [...w, o.partId])
+                  pickSlot?.(data.slot.id, o.partId)
+                }}
+              >
                 <span className={`slot-ico fill-${CATEGORY_META[p.category].tone}`}>
                   <PartIcon icon={p.icon} tone={CATEGORY_META[p.category].tone} size={15} color="#fff" />
                 </span>

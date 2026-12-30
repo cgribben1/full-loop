@@ -28,7 +28,6 @@ Design a system part by part with a tutor asking the questions an interviewer wo
 Run a client engagement over a few weeks, the way case interviews for customer-facing AI roles test you. Meet the stakeholders, find the real problem behind the ask, win people over and choose what to build. A board decides at the end, and a debrief shows what you missed.
 
 - **Hartwell & Co:** a retailer that wants "AI in customer service".
-- **Calder Precision:** a manufacturer that wants predictive maintenance on every machine.
 - **Ashgrove Therapeutics:** a pre-sales pitch against two competitors, where you can win with a promise you can't keep.
 
 ### The Socratic tutor

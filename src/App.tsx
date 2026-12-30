@@ -15,10 +15,9 @@ import '@xyflow/react/dist/style.css'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PART_BY_ID, type PartDef } from './data/components'
-import { autoWire, layout, openSlots, type Slot } from './levels/placement'
+import { layout, openSlots, runsBackwards, type Slot } from './levels/placement'
 import { SlotNode } from './ui/SlotNode'
-import { LayerBand, layerNodes } from './ui/LayerBand'
-import { L_ROW, LAYERS } from './levels/placement'
+import { LAYERS } from './levels/placement'
 import type { Ctx } from './data/stages'
 import { GameContext } from './game'
 import { LEVELS } from './levels'
@@ -49,7 +48,7 @@ import type { Verdict } from './trace'
 import { TutorPanel } from './ui/TutorPanel'
 import { useTutor } from './ui/useTutor'
 
-const nodeTypes = { part: PartNodeView, region: RegionFrame, slot: SlotNode, layer: LayerBand }
+const nodeTypes = { part: PartNodeView, region: RegionFrame, slot: SlotNode }
 const edgeTypes = { flow: FlowEdge }
 const RAMP_MS = 2600
 // fit the whole design in view, below the scorecard (its height varies with the window and its messages)
@@ -116,9 +115,7 @@ function Game({ level, mode, onExit, onNext, nextTitle }: { level: Level; mode: 
 
   // edge/origin frames drawn behind the parts once a CDN is in front (display only; not part of the game state)
   const layered = !!LAYERS[level.id]
-  const depthKey = layered ? Math.max(0, ...nodes.map((n) => Math.round(n.position.y / L_ROW))) : 0
-  const bands = useMemo(() => layerNodes(level.id, [depthKey * L_ROW]), [level.id, depthKey])
-  const shownNodes = useMemo(() => [...(layered ? bands : regionFrames(nodes, edges, parts)), ...nodes], [layered, bands, nodes, edges, parts])
+  const shownNodes = useMemo(() => (layered ? nodes : [...regionFrames(nodes, edges, parts), ...nodes]), [layered, nodes, edges, parts])
   const onShownNodesChange = useCallback(
     (cs: Parameters<typeof onNodesChange>[0]) => {
       // region frames and slots are display-only
@@ -179,15 +176,8 @@ function Game({ level, mode, onExit, onNext, nextTitle }: { level: Level; mode: 
   const slotView = useMemo(() => {
     const L = layout(nodes, slotParts, [], level.id)
     const ns = slots.map((x, i) => ({ id: `slot:${x.id}`, type: 'slot' as const, position: L.slots[i].position, data: { slot: x }, draggable: false, selectable: false, width: 96, height: 160, measured: { width: 96, height: 160 } }))
-    // dashed preview of how the right part would plug in
-    const es: Edge[] = []
-    for (const n of ns) {
-      const fake: PartNode = { id: n.id, type: 'part', position: n.position, data: { partId: n.data.slot.accept[0], instances: 1, replicas: 0 } }
-      for (const e of autoWire(level.id, fake, [...nodes, fake], edges))
-        if ((e.source === n.id || e.target === n.id) && !edges.includes(e)) es.push({ ...e, id: `ghost:${e.source}-${e.target}`, type: 'flow', className: 'ghost-edge', selectable: false, focusable: false })
-    }
-    return { nodes: ns, edges: es }
-  }, [slots, slotParts, nodes, edges, level.id])
+    return { nodes: ns, edges: [] as Edge[] }
+  }, [slots, slotParts, nodes, level.id])
   const live = useRef({ nodes, edges, sim, running, rampDone, stage, flags, lastRun: prevRun })
   live.current = { nodes, edges, sim, running, rampDone, stage, flags, lastRun: prevRun }
   const lesson = useLessonTutor({
@@ -346,7 +336,7 @@ function Game({ level, mode, onExit, onNext, nextTitle }: { level: Level; mode: 
   })
 
   // ── graph editing
-  // Every new part goes into the tidy column layout and plugs itself in where it belongs.
+  // Every new part goes into the tidy column layout; the learner wires it up themselves.
   const addPart = useCallback(
     (partId: string, dropAt?: { x: number; y: number }) => {
       const id = `n${Math.random().toString(36).slice(2, 9)}`
@@ -366,11 +356,10 @@ function Game({ level, mode, onExit, onNext, nextTitle }: { level: Level; mode: 
       const next = [...L.nodes, node]
       nodesNow.current = next
       setNodes(next)
-      setEdges((es) => autoWire(level.id, node, next, es))
       setTimeout(() => rf.fitView({ ...fitOpts(), duration: 350 }), 120)
       return id
     },
-    [rf, setNodes, setEdges, level.id, level.independent],
+    [rf, setNodes, level.id, level.independent],
   )
 
   const pickSlot = useCallback(
@@ -391,13 +380,23 @@ function Game({ level, mode, onExit, onNext, nextTitle }: { level: Level; mode: 
     [addPart, traceOn, rf, level.independent],
   )
 
+  // either end can be dragged from: a link is stored in the direction requests travel
+  const orient = useCallback(
+    (c: Connection): Connection => {
+      const pid = (id: string) => nodesNow.current.find((n) => n.id === id)?.data.partId ?? ''
+      const flip = runsBackwards(level.id, pid(c.source), pid(c.target))
+      return { source: flip ? c.target : c.source, target: flip ? c.source : c.target, sourceHandle: null, targetHandle: null }
+    },
+    [level.id],
+  )
   const onConnect = useCallback(
     (c: Connection) => {
-      if (c.source === c.target) return
+      if (!c.source || !c.target || c.source === c.target) return
+      const link = orient(c)
       // dragging back onto a part that already sends to this one just keeps the existing link
-      setEdges((es) => (es.some((e) => (e.source === c.source && e.target === c.target) || (e.source === c.target && e.target === c.source)) ? es : addEdge({ ...c, type: 'flow' }, es)))
+      setEdges((es) => (es.some((e) => (e.source === link.source && e.target === link.target) || (e.source === link.target && e.target === link.source)) ? es : addEdge({ ...link, type: 'flow' }, es)))
     },
-    [setEdges],
+    [setEdges, orient],
   )
 
   const game = useMemo(
@@ -538,7 +537,7 @@ function Game({ level, mode, onExit, onNext, nextTitle }: { level: Level; mode: 
               connectionRadius={40}
               edgesReconnectable={!traceOn}
               connectionLineComponent={ConnectionLine}
-              onReconnect={(old, c) => c.source !== c.target && setEdges((es) => reconnectEdge(old, c, es))}
+              onReconnect={(old, c) => c.source !== c.target && setEdges((es) => reconnectEdge(old, orient(c), es))}
               onReconnectStart={(_, e) => setReconnecting({ source: e.source, target: e.target })}
               onReconnectEnd={() => setReconnecting(null)}
               onNodeClick={(_, n) => setSelected(n.id)}

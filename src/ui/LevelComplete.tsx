@@ -58,7 +58,7 @@ export function FirstRunHint({ onClose }: { onClose: () => void }) {
       <b>How to play</b>
       <ol>
         <li>Answer the tutor's questions on the left.</li>
-        <li>Click or drag parts from the <b>Parts</b> list. They connect themselves.</li>
+        <li>Click or drag parts from the <b>Parts</b> list, then drag from one part to another to connect them.</li>
         <li>Turn on <b>traffic</b> (top right) to test your design against the scorecard, then fix what breaks.</li>
       </ol>
       <button className="btn-primary" onClick={onClose}>Got it</button>

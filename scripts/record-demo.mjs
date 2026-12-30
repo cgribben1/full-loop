@@ -1,4 +1,4 @@
-// Records a demo video of the app: start screen → build the knowledge assistant → traffic → trace one request → back to the start.
+// Records a demo video of the app: start screen → place and wire the knowledge assistant → traffic → trace one question → the Socratic tutor.
 // Needs the dev server running (npm run dev). Usage: node scripts/record-demo.mjs [url] [--gif]
 // Output: demo/demo.webm (or demo/demo.gif with --gif: smaller, sped up, for the README), plus still frames in demo/frames/.
 import { chromium } from 'playwright'
@@ -82,6 +82,27 @@ async function addPart(group, name) {
   await click(page.locator('.pitem-name', { hasText: new RegExp(`^${name}$`) }).first(), 1100)
 }
 
+// drag a connection from one part's output dot onto another part, with the demo cursor following
+async function connect(from, to) {
+  const node = (name) => page.locator('.react-flow__node-part', { hasText: name }).first()
+  const dot = node(from).locator('.h-out').first()
+  const { x: x0, y: y0 } = await moveTo(dot)
+  const b = await node(to).locator('.pnode-card').first().boundingBox()
+  const x1 = b.x + b.width / 2, y1 = b.y + b.height / 2
+  await page.mouse.move(x0, y0)
+  await page.mouse.down()
+  const steps = 14
+  for (let i = 1; i <= steps; i++) {
+    const x = x0 + ((x1 - x0) * i) / steps, y = y0 + ((y1 - y0) * i) / steps
+    await page.mouse.move(x, y)
+    await page.evaluate(([x, y]) => { const c = document.getElementById('demo-cursor'); c.style.transition = 'none'; c.style.transform = `translate(${x}px, ${y}px)` }, [x, y])
+    await wait(28)
+  }
+  await page.mouse.up()
+  await page.evaluate(() => (document.getElementById('demo-cursor').style.transition = 'transform 0.7s cubic-bezier(.4,0,.2,1)'))
+  await wait(350)
+}
+
 // ── start screen
 await page.goto(URL)
 await page.evaluate(() => {
@@ -94,47 +115,48 @@ await cursor()
 await startCapture() // the GIF starts on the finished home screen, which is also its thumbnail
 await wait(300)
 await frame('home')
-await wait(1500)
-await click(page.locator('.picker-choice', { hasText: 'System design' }), 1500)
+await wait(1200)
+await click(page.locator('.menu-row.is-home', { hasText: 'System design' }), 1200)
 await frame('build')
-await click(page.locator('.level-card', { hasText: 'Knowledge assistant' }), 1200)
-// tutor choice: the scripted tutor needs no key
-const start = page.locator('.modal-foot button').last()
-if (await start.count()) await click(start, 1800)
+await click(page.locator('.menu-row', { hasText: 'Knowledge assistant' }), 1000)
 const gotIt = page.locator('.first-hint .btn-primary')
-if (await gotIt.count()) await click(gotIt, 900)
+if (await gotIt.count()) await click(gotIt, 600)
+await wait(3000) // the LLM tutor's opening question streams in
 
-// ── build the walking skeleton with the tutor
-await click(button('A large language model'), 1800)
+// ── place the parts, then wire them by hand
 await addPart('Clients', 'Chat app')
 await addPart('API servers', 'API server')
 await addPart('AI models', 'Large LLM')
-const why = button('To keep the model API key secret')
-if (await why.count()) await click(why, 1800)
-await frame('skeleton')
 await addPart('AI models', 'Embedding model')
 await addPart('Vector databases', 'Vector database')
 await addPart('Object storage', 'Document store')
 await addPart('Workers', 'Indexing worker')
-await wait(800)
-await frame('built')
+await wait(900)
+await frame('placed')
+for (const [a, b] of [
+  ['Chat app', 'API server'], ['API server', 'Large LLM'], ['API server', 'Embedding model'], ['API server', 'Vector database'],
+  ['Document store', 'Indexing worker'], ['Indexing worker', 'Embedding model'], ['Indexing worker', 'Vector database'],
+]) await connect(a, b)
+await wait(2500) // the tutor notices the system is complete
+await frame('wired')
 
-// ── traffic, then one request step by step
-await click(page.locator('.top-actions button', { hasText: 'Run traffic' }), 5000)
+// ── traffic, then one question step by step
+await click(page.locator('.top-actions button', { hasText: 'Run traffic' }), 4000)
 await frame('traffic')
-await click(page.locator('.top-actions button', { hasText: 'Trace a question' }), 1800)
+await click(page.locator('.top-actions button', { hasText: 'Trace a question' }), 1500)
 const next = page.locator('.step-card .scrub-btn').last()
-for (let i = 0; i < 6; i++) {
-  await click(next, 2000)
-  if (i === 3) await frame('trace')
+for (let i = 0; i < 4; i++) {
+  await click(next, 1700)
+  if (i === 2) await frame('trace')
 }
-await click(page.locator('.top-actions button', { hasText: 'Exit trace' }), 1500)
+await click(page.locator('.top-actions button', { hasText: 'Exit trace' }), 900)
 
-// ── back to the start
-await click(page.locator('.crumbs button, .crumbs a', { hasText: 'Levels' }).first(), 1500)
-const back = page.locator('.picker-back')
-if (await back.count()) await click(back, 2500)
-await frame('end')
+// ── a quick look at the Socratic tutor
+await click(page.locator('.crumbs button, .crumbs a', { hasText: 'Levels' }).first(), 900)
+const back = page.locator('.menu-back')
+if (await back.count()) await click(back, 900)
+await click(page.locator('.menu-row.is-home', { hasText: 'Socratic tutor' }), 3500)
+await frame('tutor')
 
 await ctx.close()
 await browser.close()

@@ -46,9 +46,10 @@ function PartNodeViewInner({ id, data, dragging }: NodeProps<PartNode>) {
       )}
       <div className={`pnode-card fill-${meta.tone}`}>
         {/* drop anywhere on a part to connect to it (only catches the pointer while a connection is being dragged) */}
-        {!isClient && <Handle type="target" position={Position.Left} className="h-drop" />}
-        {/* the one dot to drag a connection from */}
+        <Handle type="target" position={Position.Left} className="h-drop" />
+        {/* a dot on each side to drag a connection from (links are stored in the direction requests travel either way) */}
         <Handle type="source" position={Position.Right} className="h-out" title="Drag onto another part to connect" />
+        <Handle type="source" position={Position.Left} id="left" className="h-out h-out-left" title="Drag onto another part to connect" />
         {!trace && <span className="spawn-ring" />}
         {isCurrent && trace?.arrived && <span key={trace.idx} className="arrive-ring" />}
         {visited && !isCurrent ? (

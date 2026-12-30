@@ -1,23 +1,13 @@
 import { ENGAGE_WORDS, SCENARIOS } from '../engage/scenario'
 // Small looping illustration of what each level builds, shown at the top of its card on the start screen.
 
+// one idea: a long link goes in, a short one comes out
 function ShortenerArt() {
   return (
-    <div className="art art-short">
-      <div className="art-url art-long">
-        <span className="art-lock" />
-        <span className="art-url-text">example-shop.com/products/shoes/running/mens?colour=blue&amp;size=10&amp;ref=newsletter</span>
-      </div>
-      <div className="art-squeeze">
-        <span className="art-arrow" />
-        <span className="art-chip">shorten</span>
-        <span className="art-arrow" />
-      </div>
-      <div className="art-url art-tiny">
-        <b>sho.rt/3xK9pQ</b>
-        <span className="art-copied">Copied ✓</span>
-        <span className="art-cursor" />
-      </div>
+    <div className="art art-short art-su">
+      <div className="su-long">example-shop.com/products/shoes/running/mens?colour=blue&amp;size=10</div>
+      <div className="su-arrow">↓</div>
+      <div className="su-short">sho.rt/3xK9pQ</div>
     </div>
   )
 }

@@ -95,7 +95,7 @@ back to the loop.
 export function tutorPrompt(topic: string): string {
   return `${TUTOR_MARK}, a hands-on interview prep app for AI engineers. The user wants to be tutored on ${topic}. Treat that as a broad topic: make the two-level tree the skill says, and let them choose or override where to start. They have asked to be taught properly, so start the session straight away (no need to confirm intent). Pitch questions at what an AI engineer interview would expect, and use concrete, realistic scenarios.
 
-The app shows your replies as chat messages: use short paragraphs, **bold** for the key phrase, "- " for list items, and put the skill map inside a \`\`\` code block so it keeps its alignment. There are no code tools here: set practical exercises as written tasks and judge what the user writes.
+The app shows your replies as chat messages: use short paragraphs, **bold** for the key phrase, "- " for list items, and put the skill map inside a \`\`\` code block so it keeps its alignment. When a reply has separate parts (feedback on their answer, a short explanation, the skill map, then the next question), put a line containing only --- between the parts: each part shows as its own chat bubble. The question always goes in its own last part. There are no code tools here: set practical exercises as written tasks and judge what the user writes.
 
 ${SKILL}`
 }

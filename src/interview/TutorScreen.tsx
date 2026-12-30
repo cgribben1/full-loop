@@ -14,6 +14,21 @@ const START = (topic: string) => `Tutor me on ${topic}.`
 const COMMANDS = ['just tell me']
 
 // paragraphs, "- " lists and ``` blocks (the skill map) on top of the inline renderer
+// A reply with several parts (feedback, an explanation, the next question) shows as one bubble per part:
+// split on a line of just --- (the prompt asks for it), and always before a new numbered question.
+function parts(text: string): string[] {
+  const NEW_Q = /^\s*\*\*(?:Question|Next question|Diagnostic question|Review|Surprise review|Final assessment)\b/i
+  const out: string[][] = [[]]
+  let fenced = false
+  for (const line of text.split('\n')) {
+    if (line.trim().startsWith('```')) fenced = !fenced
+    if (!fenced && /^\s*---+\s*$/.test(line)) { out.push([]); continue }
+    if (!fenced && NEW_Q.test(line) && out[out.length - 1].some((l) => l.trim())) out.push([])
+    out[out.length - 1].push(line)
+  }
+  return out.map((p) => p.join('\n').trim()).filter(Boolean)
+}
+
 function Rich({ text }: { text: string }) {
   const parts = text.split(/```[a-z]*\n?/)
   return (
@@ -140,14 +155,20 @@ export function TutorScreen({ onExit }: Props) {
             <div className="mock-chat">
               {turns
                 .filter((t, i) => !(i === 0 && t.role === 'user' && t.content === START(topic)))
-                .map((t, i) => (
-                  <div key={i} className={`eng-say ${t.role === 'user' ? 'is-you' : 'is-them'}`}>
-                    <div className="eng-bubble tutor-rich">{t.role === 'user' ? <Md text={t.content} /> : <Rich text={t.content} />}</div>
-                  </div>
-                ))}
+                .map((t, i) =>
+                  t.role === 'user' ? (
+                    <div key={i} className="eng-say is-you">
+                      <div className="eng-bubble tutor-rich"><Md text={t.content} /></div>
+                    </div>
+                  ) : (
+                    <div key={i} className="eng-say is-them tutor-parts">
+                      {parts(t.content).map((x, j) => <div key={j} className="eng-bubble tutor-rich"><Rich text={x} /></div>)}
+                    </div>
+                  ),
+                )}
               {busy && (
-                <div className="eng-say is-them">
-                  <div className="eng-bubble tutor-rich">{reply ? <Rich text={reply} /> : <span className="typing">…</span>}</div>
+                <div className="eng-say is-them tutor-parts">
+                  {reply ? parts(reply).map((x, j) => <div key={j} className="eng-bubble tutor-rich"><Rich text={x} /></div>) : <div className="eng-bubble tutor-rich"><span className="typing">…</span></div>}
                 </div>
               )}
               {error && (
