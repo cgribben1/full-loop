@@ -23,11 +23,15 @@ const page = await ctx.newPage()
 
 // for the GIF: Chrome streams a frame each time the screen changes, with its timestamp
 const shots = []
+// pausing cuts a stretch out of the GIF: frames are dropped and later timestamps close the gap
+let paused = false, pausedAt = 0, offset = 0
+const pause = () => { paused = true; pausedAt = Date.now() / 1000 }
+const resume = () => { paused = false; offset += Date.now() / 1000 - pausedAt }
 async function startCapture() {
   if (!GIF) return
   const cdp = await ctx.newCDPSession(page)
   cdp.on('Page.screencastFrame', async ({ data, metadata, sessionId }) => {
-    shots.push({ t: metadata.timestamp, data })
+    if (!paused) shots.push({ t: metadata.timestamp - offset, data })
     await cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
   })
   await cdp.send('Page.startScreencast', { format: 'png', maxWidth: GIF_W, maxHeight: Math.round((GIF_W * H) / W), everyNthFrame: 1 })
@@ -123,21 +127,25 @@ const gotIt = page.locator('.first-hint .btn-primary')
 if (await gotIt.count()) await click(gotIt, 600)
 await wait(3000) // the LLM tutor's opening question streams in
 
-// ── place the parts, then wire them by hand
-await addPart('Clients', 'Chat app')
-await addPart('API servers', 'API server')
-await addPart('AI models', 'Large LLM')
-await addPart('AI models', 'Embedding model')
-await addPart('Vector databases', 'Vector database')
-await addPart('Object storage', 'Document store')
-await addPart('Workers', 'Indexing worker')
-await wait(900)
-await frame('placed')
+// ── the build happens off camera; the GIF picks up with one link left to draw
+pause()
+for (const [g, n] of [['Clients', 'Chat app'], ['API servers', 'API server'], ['AI models', 'Large LLM'], ['AI models', 'Embedding model'],
+  ['Vector databases', 'Vector database'], ['Object storage', 'Document store'], ['Workers', 'Indexing worker']]) {
+  const head = page.locator('.pgroup-head', { hasText: g }).first()
+  if (!(await head.locator('.chev.is-open').count())) await head.click()
+  await page.locator('.pitem-name', { hasText: new RegExp(`^${n}$`) }).first().click()
+  await wait(250)
+}
+await wait(1200)
 for (const [a, b] of [
-  ['Chat app', 'API server'], ['API server', 'Large LLM'], ['API server', 'Embedding model'], ['API server', 'Vector database'],
+  ['API server', 'Large LLM'], ['API server', 'Embedding model'], ['API server', 'Vector database'],
   ['Document store', 'Indexing worker'], ['Indexing worker', 'Embedding model'], ['Indexing worker', 'Vector database'],
 ]) await connect(a, b)
-await wait(2500) // the tutor notices the system is complete
+await wait(4000) // let the tutor settle before the cut
+resume()
+await frame('placed')
+await connect('Chat app', 'API server')
+await wait(1500)
 await frame('wired')
 
 // ── traffic, then one question step by step
