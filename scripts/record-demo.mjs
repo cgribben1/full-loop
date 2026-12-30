@@ -86,6 +86,24 @@ async function addPart(group, name) {
   await click(page.locator('.pitem-name', { hasText: new RegExp(`^${name}$`) }).first(), 500)
 }
 
+// a caption pill over everything, saying what this part of the demo shows
+async function caption(text) {
+  await page.evaluate((text) => {
+    let c = document.getElementById('demo-caption')
+    if (!c) {
+      c = document.createElement('div')
+      c.id = 'demo-caption'
+      Object.assign(c.style, { position: 'fixed', right: '36px', bottom: '110px', zIndex: '100000', pointerEvents: 'none', padding: '12px 22px', borderRadius: '999px',
+        background: 'rgba(17,17,19,.92)', color: '#fff', font: '600 20px/1.2 Inter, system-ui, sans-serif', letterSpacing: '-0.01em',
+        boxShadow: '0 10px 30px rgba(0,0,0,.25)', transition: 'opacity .3s, transform .3s', opacity: '0', transform: 'translateY(8px)' })
+      document.body.append(c)
+    }
+    if (!text) { c.style.opacity = '0'; c.style.transform = 'translateY(8px)'; return }
+    c.style.opacity = '0'
+    setTimeout(() => { c.textContent = text; c.style.opacity = '1'; c.style.transform = 'none' }, c.textContent ? 250 : 0)
+  }, text)
+}
+
 // drag a connection from one part's output dot onto another part, with the demo cursor following
 async function connect(from, to) {
   const node = (name) => page.locator('.react-flow__node-part', { hasText: name }).first()
@@ -133,6 +151,7 @@ await wait(3500)
 resume()
 
 // ── place and wire the first parts on camera
+await caption('Build the system, part by part')
 await addPart('Clients', 'Chat app')
 await addPart('API servers', 'API server')
 await connect('Chat app', 'API server')
@@ -157,22 +176,32 @@ for (const [a, b] of [
 await wait(4000) // let the tutor settle before the cut
 resume()
 await frame('wired')
+await caption('Run live traffic through it')
 
 // ── traffic, then one question step by step
 await click(page.locator('.top-actions button', { hasText: 'Run traffic' }), 4000)
 await frame('traffic')
+await caption('Trace one request end to end')
 await click(page.locator('.top-actions button', { hasText: 'Trace a question' }), 1500)
 const next = page.locator('.step-card .scrub-btn').last()
-for (let i = 0; i < 4; i++) {
-  await click(next, 1700)
+for (let i = 0; i < 3; i++) {
+  await click(next, 1600)
   if (i === 2) await frame('trace')
 }
-await click(page.locator('.top-actions button', { hasText: 'Exit trace' }), 900)
+await click(page.locator('.top-actions button', { hasText: 'Exit trace' }), 600)
+
+// ── scale up until it breaks: jump to the company-wide rollout stage
+await caption('Scale it up until it breaks')
+await page.evaluate(() => window.__goStage?.(2))
+await wait(1200)
+await click(page.locator('.top-actions button', { hasText: 'Run traffic' }), 4500)
+await frame('breaks')
 
 // ── a quick look at the Socratic tutor
 await click(page.locator('.crumbs button, .crumbs a', { hasText: 'Levels' }).first(), 900)
 const back = page.locator('.menu-back')
 if (await back.count()) await click(back, 900)
+await caption('Learn it with a Socratic tutor')
 await click(page.locator('.menu-row.is-home', { hasText: 'Socratic tutor' }), 3500)
 await frame('tutor')
 

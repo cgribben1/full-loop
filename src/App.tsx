@@ -431,6 +431,11 @@ function Game({ level, mode, onExit, onNext, nextTitle }: { level: Level; mode: 
     setMaxReached((m) => Math.max(m, i))
     markReached(level.id, i)
   }
+  // dev only: lets the demo recorder jump to a stage without playing through the tutor
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    ;(window as unknown as { __goStage?: (i: number) => void }).__goStage = goStage
+  })
   const finish = () => {
     markDone(level.id, STAGES.length)
     setFinished(level.simulate(nodes, edges, stage, 1, flags))
